@@ -1,0 +1,21 @@
+services:
+  telegram-search-bot:
+    build: .
+    container_name: telegram-search-bot
+    restart: unless-stopped
+    command: ["python", "run_polling.py"]
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - SEARCH_PROVIDER=${SEARCH_PROVIDER:-serper}
+      - SERPER_API_KEY=${SERPER_API_KEY:-}
+      - SERPAPI_API_KEY=${SERPAPI_API_KEY:-}
+      - BRAVE_API_KEY=${BRAVE_API_KEY:-}
+      - ALLOWED_USER_IDS=${ALLOWED_USER_IDS:-}
+      - SEARCH_COUNTRY=${SEARCH_COUNTRY:-in}
+      - SEARCH_LANGUAGE=${SEARCH_LANGUAGE:-en}
+      - MAX_RESULTS=${MAX_RESULTS:-8}
+      - CACHE_TTL_SECONDS=${CACHE_TTL_SECONDS:-600}
+      - INLINE_CACHE_TIME=${INLINE_CACHE_TIME:-300}
+    env_file:
+      - path: .env
+        required: false
