@@ -1,3 +1,4 @@
+import asyncio
 import html
 import logging
 import re
@@ -36,12 +37,17 @@ class UpdateHandler:
         self.search_provider = search_provider
         self.telegram = telegram_client
         self.cache = cache or TTLCache(ttl_seconds=settings.cache_ttl_seconds)
+        self._query_seq: int = 0
+        self._latest_query_by_user: dict[int, int] = {}
 
     def _is_authorized(self, user_id: int | None) -> bool:
         allowed = self.settings.allowed_user_id_set
         if not allowed:
             return True
         return user_id is not None and user_id in allowed
+
+    def _cache_key(self, mode: str, query: str, limit: int) -> str:
+        return f"{self.search_provider.name}:{mode}:{limit}:{query.lower()}"
 
     async def handle_update(self, update: dict[str, Any]) -> None:
         if "inline_query" in update:
@@ -52,7 +58,7 @@ class UpdateHandler:
     async def run_search(self, raw_query: str, limit: int | None = None) -> SearchResponse:
         mode, query = parse_query(raw_query)
         effective_limit = limit or self.settings.max_results
-        cache_key = f"{self.search_provider.name}:{mode}:{effective_limit}:{query.lower()}"
+        cache_key = self._cache_key(mode, query, effective_limit)
 
         cached = self.cache.get(cache_key)
         if cached is not None:
@@ -110,6 +116,22 @@ class UpdateHandler:
                 is_personal=True,
             )
             return
+
+        debounce = self.settings.inline_debounce_seconds
+        cache_key = self._cache_key(mode, query, self.settings.max_results)
+        is_cached = self.cache.get(cache_key) is not None
+
+        seq: int | None = None
+        if user_id is not None:
+            self._query_seq += 1
+            seq = self._query_seq
+            self._latest_query_by_user[user_id] = seq
+
+        if debounce > 0 and not is_cached:
+            await asyncio.sleep(debounce)
+            if user_id is not None and self._latest_query_by_user.get(user_id) != seq:
+                logger.debug("Skipping superseded inline query %r from user %s", raw_query, user_id)
+                return
 
         try:
             response = await self.run_search(raw_query)

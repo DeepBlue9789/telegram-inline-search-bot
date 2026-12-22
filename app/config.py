@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = 600
     request_timeout_seconds: float = 8.0
     inline_cache_time: int = 300
+    inline_debounce_seconds: float = 3.0
     enable_debug_endpoint: bool = False
 
     port: int = 8080
