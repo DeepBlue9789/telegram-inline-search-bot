@@ -9,6 +9,7 @@ from app.cache import TTLCache
 from app.config import get_settings
 from app.handler import UpdateHandler
 from app.search.base import create_search_provider
+from app.summarizer import Summarizer
 from app.telegram.client import TelegramAPIError, TelegramClient
 
 logging.basicConfig(
@@ -29,11 +30,13 @@ async def main() -> None:
     ) as client:
         telegram = TelegramClient(settings.telegram_bot_token, client)
         search_provider = create_search_provider(client, settings)
+        summarizer = Summarizer(client, settings)
         handler = UpdateHandler(
             settings=settings,
             search_provider=search_provider,
             telegram_client=telegram,
             cache=TTLCache(ttl_seconds=settings.cache_ttl_seconds),
+            summarizer=summarizer,
         )
 
         # Ensure webhook is cleared before long polling

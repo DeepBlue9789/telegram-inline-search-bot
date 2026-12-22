@@ -74,14 +74,63 @@ def _format_image_caption(img: ImageResult) -> str:
     return f"<b>{title}</b>"[:1024]
 
 
-def format_search_response(response: SearchResponse) -> list[dict[str, Any]]:
+def _format_summary_text(title: str, summary: str, source_url: str | None) -> str:
+    parts = [f"<b>{html.escape(_clean_text(title, 120))}</b>", "", html.escape(_clean_text(summary, 700))]
+    if source_url:
+        parts.append("")
+        parts.append(f'<a href="{html.escape(source_url, quote=True)}">Source</a>')
+    return "\n".join(parts)[:1024]
+
+
+def _make_summary_result(response: SearchResponse) -> dict[str, Any]:
+    title = response.summary_title or response.query
+    summary = response.summary or ""
+    image_url = response.summary_image_url
+    source_url = response.summary_source_url
+    text = _format_summary_text(title, summary, source_url)
+
+    if _is_direct_image_url(image_url):
+        return {
+            "type": "photo",
+            "id": _result_id("sumimg", response.query, 0),
+            "photo_url": image_url,
+            "thumbnail_url": image_url,
+            "title": _clean_text(title, 80),
+            "description": _clean_text(summary, 140),
+            "caption": text,
+            "parse_mode": "HTML",
+        }
+
+    article: dict[str, Any] = {
+        "type": "article",
+        "id": _result_id("sum", response.query, 0),
+        "title": _clean_text(title, 80),
+        "description": _clean_text(summary, 140),
+        "input_message_content": {
+            "message_text": text,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+        },
+    }
+    if source_url:
+        article["url"] = source_url
+    return article
+
+
+def format_search_response(response: SearchResponse, summary_only: bool = False) -> list[dict[str, Any]]:
     """Convert a SearchResponse into concise Telegram InlineQueryResult objects."""
     if response.mode == "image":
         return _format_image_results(response.images)
 
-    inline_results: list[dict[str, Any]] = []
+    if response.summary:
+        summary_item = _make_summary_result(response)
+        if summary_only:
+            return [summary_item]
+        inline_results: list[dict[str, Any]] = [summary_item]
+    else:
+        inline_results = []
 
-    if response.knowledge and (response.knowledge.description or response.knowledge.image_url):
+    if response.knowledge and not response.summary and (response.knowledge.description or response.knowledge.image_url):
         card = response.knowledge
         caption = _format_knowledge_caption(card)
         if _is_direct_image_url(card.image_url):

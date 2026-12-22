@@ -11,6 +11,7 @@ from app.cache import TTLCache
 from app.config import get_settings
 from app.handler import UpdateHandler
 from app.search.base import SearchProviderError, create_search_provider
+from app.summarizer import Summarizer
 from app.telegram.client import TelegramClient
 
 logging.basicConfig(
@@ -28,12 +29,14 @@ async def lifespan(app: FastAPI):
         follow_redirects=True,
     )
     search_provider = create_search_provider(http_client, settings)
+    summarizer = Summarizer(http_client, settings)
     telegram_client = TelegramClient(settings.telegram_bot_token, http_client)
     handler = UpdateHandler(
         settings=settings,
         search_provider=search_provider,
         telegram_client=telegram_client,
         cache=TTLCache(ttl_seconds=settings.cache_ttl_seconds),
+        summarizer=summarizer,
     )
 
     app.state.settings = settings

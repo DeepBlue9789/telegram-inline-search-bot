@@ -39,3 +39,7 @@ class SearchResponse:
     knowledge: KnowledgeCard | None = None
     results: list[SearchResult] = field(default_factory=list)
     images: list[ImageResult] = field(default_factory=list)
+    summary: str | None = None
+    summary_title: str | None = None
+    summary_image_url: str | None = None
+    summary_source_url: str | None = None

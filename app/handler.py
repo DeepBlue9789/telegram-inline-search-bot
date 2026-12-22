@@ -8,6 +8,7 @@ from app.cache import TTLCache
 from app.config import Settings
 from app.models import SearchResponse
 from app.search.base import SearchProvider, SearchProviderError
+from app.summarizer import Summarizer
 from app.telegram.client import TelegramClient
 from app.telegram.formatter import format_search_response, make_info_article
 
@@ -32,11 +33,13 @@ class UpdateHandler:
         search_provider: SearchProvider,
         telegram_client: TelegramClient,
         cache: TTLCache[SearchResponse] | None = None,
+        summarizer: Summarizer | None = None,
     ) -> None:
         self.settings = settings
         self.search_provider = search_provider
         self.telegram = telegram_client
         self.cache = cache or TTLCache(ttl_seconds=settings.cache_ttl_seconds)
+        self.summarizer = summarizer
         self._query_seq: int = 0
         self._latest_query_by_user: dict[int, int] = {}
 
@@ -68,6 +71,8 @@ class UpdateHandler:
             response = await self.search_provider.search_images(query, effective_limit)
         else:
             response = await self.search_provider.search_web(query, effective_limit)
+            if self.summarizer and (self.settings.summary_only or self.settings.gemini_api_key.strip()):
+                response = await self.summarizer.summarize(response)
 
         self.cache.set(cache_key, response)
         return response
@@ -135,7 +140,7 @@ class UpdateHandler:
 
         try:
             response = await self.run_search(raw_query)
-            results = format_search_response(response)
+            results = format_search_response(response, summary_only=self.settings.summary_only)
             if not results:
                 results = [
                     make_info_article(

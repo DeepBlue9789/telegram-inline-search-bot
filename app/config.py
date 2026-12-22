@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = 8.0
     inline_cache_time: int = 300
     inline_debounce_seconds: float = 3.0
+    summary_only: bool = True
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
     enable_debug_endpoint: bool = False
 
     port: int = 8080
